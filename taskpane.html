@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Add to Tracker</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<style>
+body{margin:0;font-family:Lato,"Segoe UI",sans-serif;background:#F4F6FA;color:#1C2433}
+.top{background:#003DA6;color:#fff;padding:14px 16px;font-weight:700;letter-spacing:1px;font-size:14px}
+.wrap{padding:16px}
+.card{background:#fff;border:1px solid #E1E6EF;border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.lbl{font-size:10px;letter-spacing:.8px;color:#8A94A6;font-weight:700;margin-top:8px}
+.lbl:first-child{margin-top:0}
+.val{font-family:Georgia,serif;font-size:13px;margin-top:2px;word-break:break-word}
+h3{font-size:13px;margin:4px 0 10px;color:#003DA6}
+button{display:block;width:100%;padding:12px;margin-bottom:10px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+.p{background:#003DA6;color:#fff;border:0}.s{background:#fff;color:#003DA6;border:1px solid #003DA6}
+.hint{font-size:11px;color:#5A6474;margin:-4px 0 12px}
+#msg{font-size:12px;color:#1F7A47;min-height:16px}
+</style></head><body>
+<div class="top">MOUNTAIN VIEW · ADD TO TRACKER</div>
+<div class="wrap">
+ <div class="card">
+  <div class="lbl">SUBJECT</div><div class="val" id="sub">…</div>
+  <div class="lbl">DATE</div><div class="val" id="dt">…</div>
+  <div class="lbl">FROM</div><div class="val" id="fr">…</div>
+ </div>
+ <h3>Choose where to fill the task</h3>
+ <button class="p" id="bApp">Power App form</button>
+ <div class="hint">Opens New task with subject, date and sender already filled.</div>
+ <button class="s" id="bList">SharePoint list form</button>
+ <div class="hint">Opens the list's New item form. The subject is copied, so paste it into Task / Item.</div>
+ <div id="msg"></div>
+</div>
+<script>
+const APP="https://apps.powerapps.com/play/e/Default-18fffcd9-5ec2-49ae-ae40-0e489849fe12/a/a249b632-d133-4681-b373-c46f29b7d398";
+const LISTFORM="__LISTFORM__";
+let d={subject:"",date:"",from:""};
+function open(u){ try{ if(Office.context.ui.openBrowserWindow){Office.context.ui.openBrowserWindow(u);return;} }catch(e){} window.open(u,"_blank"); }
+function copy(t){ try{navigator.clipboard.writeText(t);}catch(e){ const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove(); } }
+Office.onReady(()=>{
+ const it=Office.context.mailbox.item;
+ d.subject=(it.subject||"").replace(/^\s*((fw|fwd|re)\s*:\s*)+/i,"").trim();
+ const dt=it.dateTimeCreated?new Date(it.dateTimeCreated):new Date();
+ d.date=dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0");
+ d.from=it.from?(it.from.displayName+" <"+it.from.emailAddress+">"):"";
+ document.getElementById("sub").textContent=d.subject||"(no subject)";
+ document.getElementById("dt").textContent=dt.toDateString();
+ document.getElementById("fr").textContent=d.from;
+ document.getElementById("bApp").onclick=()=>{
+  const u=APP+"?taskid=0&subject="+encodeURIComponent(d.subject.slice(0,250))+"&date="+d.date+"&from="+encodeURIComponent(d.from);
+  open(u); document.getElementById("msg").textContent="Opening the app…";
+ };
+ document.getElementById("bList").onclick=()=>{
+  copy(d.subject); open(LISTFORM); document.getElementById("msg").textContent="Subject copied. Paste it into Task / Item.";
+ };
+});
+</script></body></html>
