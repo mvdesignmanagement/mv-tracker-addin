@@ -32,7 +32,7 @@ button{display:block;width:100%;padding:12px;margin-bottom:10px;border-radius:8p
 </div>
 <script>
 const APP="https://apps.powerapps.com/play/e/Default-18fffcd9-5ec2-49ae-ae40-0e489849fe12/a/a249b632-d133-4681-b373-c46f29b7d398";
-const LISTFORM="__LISTFORM__";
+const LISTFORM="https://darmvegypt-my.sharepoint.com/personal/mahmoud_ghazy_mountainview-eg_com/Lists/PowerApps_Task_Tracker_NEW_ONLY_SHAREPOINT%201/NewForm.aspx";
 let d={subject:"",date:"",from:""};
 function open(u){ try{ if(Office.context.ui.openBrowserWindow){Office.context.ui.openBrowserWindow(u);return;} }catch(e){} window.open(u,"_blank"); }
 function copy(t){ try{navigator.clipboard.writeText(t);}catch(e){ const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove(); } }
