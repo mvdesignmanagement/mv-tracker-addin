@@ -31,7 +31,7 @@ button{display:block;width:100%;padding:12px;margin-bottom:10px;border-radius:8p
  </div>
  <h3>Choose where to fill the task</h3>
  <button class="p" id="bApp">Power App form</button>
- <div class="hint">Opens the New task form here in Outlook, with subject, date and sender already filled.</div>
+ <div class="hint">Opens the New task form here in Outlook, with subject, date, sender and Responsible person (the email To) already filled.</div>
  <button class="s" id="bList">SharePoint list form</button>
  <div class="hint">Opens the list's New item form. The subject is copied, so paste it into Task / Item.</div>
  <div id="msg"></div>
@@ -40,7 +40,7 @@ button{display:block;width:100%;padding:12px;margin-bottom:10px;border-radius:8p
 <script>
 const APP="https://apps.powerapps.com/play/e/Default-18fffcd9-5ec2-49ae-ae40-0e489849fe12/a/a249b632-d133-4681-b373-c46f29b7d398";
 const LISTFORM="https://darmvegypt-my.sharepoint.com/personal/mahmoud_ghazy_mountainview-eg_com/Lists/PowerApps_Task_Tracker_NEW_ONLY_SHAREPOINT%201/NewForm.aspx";
-let d={subject:"",date:"",from:""};
+let d={subject:"",date:"",from:"",to:""};
 function open(u){ try{ if(Office.context.ui.openBrowserWindow){Office.context.ui.openBrowserWindow(u);return;} }catch(e){} window.open(u,"_blank"); }
 function copy(t){ try{navigator.clipboard.writeText(t);}catch(e){ const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove(); } }
 const DESIGN_W=470; let appUrl="";
@@ -58,11 +58,12 @@ Office.onReady(()=>{
  const dt=it.dateTimeCreated?new Date(it.dateTimeCreated):new Date();
  d.date=dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0");
  d.from=it.from?(it.from.displayName+" <"+it.from.emailAddress+">"):"";
+ d.to=(it.to||[]).map(r=>(r.emailAddress||"").toLowerCase()).filter(e=>e.indexOf("@")>0).join(";");
  document.getElementById("sub").textContent=d.subject||"(no subject)";
  document.getElementById("dt").textContent=dt.toDateString();
  document.getElementById("fr").textContent=d.from;
  document.getElementById("bApp").onclick=()=>{
-  const u=APP+"?taskid=0&subject="+encodeURIComponent(d.subject.slice(0,250))+"&date="+d.date+"&from="+encodeURIComponent(d.from);
+  const u=APP+"?taskid=0&subject="+encodeURIComponent(d.subject.slice(0,250))+"&date="+d.date+"&from="+encodeURIComponent(d.from)+"&to="+encodeURIComponent(d.to.slice(0,1500));
   showApp(u);
  };
  document.getElementById("bList").onclick=()=>{
