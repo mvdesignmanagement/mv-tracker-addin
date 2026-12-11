@@ -15,6 +15,12 @@ button{display:block;width:100%;padding:12px;margin-bottom:10px;border-radius:8p
 .p{background:#003DA6;color:#fff;border:0}.s{background:#fff;color:#003DA6;border:1px solid #003DA6}
 .hint{font-size:11px;color:#5A6474;margin:-4px 0 12px}
 #msg{font-size:12px;color:#1F7A47;min-height:16px}
+#appView{display:none;position:fixed;inset:0;background:#fff;flex-direction:column}
+#appBar{display:flex;align-items:center;justify-content:space-between;background:#003DA6;color:#fff;padding:8px 12px;font-size:13px;font-weight:700}
+#appBar a{color:#fff;text-decoration:none;cursor:pointer;font-weight:700}
+#appBar .ext{font-weight:400;font-size:12px;text-decoration:underline}
+#appBox{flex:1;position:relative;overflow:hidden}
+#appFrame{position:absolute;top:0;left:0;border:0;transform-origin:0 0}
 </style></head><body>
 <div class="top">MOUNTAIN VIEW · ADD TO TRACKER</div>
 <div class="wrap">
@@ -25,18 +31,28 @@ button{display:block;width:100%;padding:12px;margin-bottom:10px;border-radius:8p
  </div>
  <h3>Choose where to fill the task</h3>
  <button class="p" id="bApp">Power App form</button>
- <div class="hint">Opens New task with subject, date and sender already filled.</div>
+ <div class="hint">Opens the New task form here in Outlook, with subject, date and sender already filled.</div>
  <button class="s" id="bList">SharePoint list form</button>
  <div class="hint">Opens the list's New item form. The subject is copied, so paste it into Task / Item.</div>
  <div id="msg"></div>
 </div>
+<div id="appView"><div id="appBar"><a id="bBack">&larr; Back</a><a class="ext" id="bExt">Open in browser</a></div><div id="appBox"><iframe id="appFrame" title="MV Design Tracker" allow="clipboard-read; clipboard-write"></iframe></div></div>
 <script>
 const APP="https://apps.powerapps.com/play/e/Default-18fffcd9-5ec2-49ae-ae40-0e489849fe12/a/a249b632-d133-4681-b373-c46f29b7d398";
 const LISTFORM="https://darmvegypt-my.sharepoint.com/personal/mahmoud_ghazy_mountainview-eg_com/Lists/PowerApps_Task_Tracker_NEW_ONLY_SHAREPOINT%201/NewForm.aspx";
 let d={subject:"",date:"",from:""};
 function open(u){ try{ if(Office.context.ui.openBrowserWindow){Office.context.ui.openBrowserWindow(u);return;} }catch(e){} window.open(u,"_blank"); }
 function copy(t){ try{navigator.clipboard.writeText(t);}catch(e){ const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove(); } }
+const DESIGN_W=470; let appUrl="";
+function fit(){ const box=document.getElementById("appBox"), f=document.getElementById("appFrame");
+ const w=box.clientWidth, h=box.clientHeight, k=Math.min(1,w/DESIGN_W);
+ f.style.width=(w/k)+"px"; f.style.height=(h/k)+"px"; f.style.transform="scale("+k+")"; }
+function showApp(u){ appUrl=u; const v=document.getElementById("appView"); v.style.display="flex";
+ const f=document.getElementById("appFrame"); f.src=u+"&source=iframe&hidenavbar=true"; fit(); }
+window.addEventListener("resize",fit);
 Office.onReady(()=>{
+ document.getElementById("bBack").onclick=()=>{ document.getElementById("appView").style.display="none"; document.getElementById("appFrame").src="about:blank"; };
+ document.getElementById("bExt").onclick=()=>{ if(appUrl) open(appUrl); };
  const it=Office.context.mailbox.item;
  d.subject=(it.subject||"").replace(/^\s*((fw|fwd|re)\s*:\s*)+/i,"").trim();
  const dt=it.dateTimeCreated?new Date(it.dateTimeCreated):new Date();
@@ -47,7 +63,7 @@ Office.onReady(()=>{
  document.getElementById("fr").textContent=d.from;
  document.getElementById("bApp").onclick=()=>{
   const u=APP+"?taskid=0&subject="+encodeURIComponent(d.subject.slice(0,250))+"&date="+d.date+"&from="+encodeURIComponent(d.from);
-  open(u); document.getElementById("msg").textContent="Opening the app…";
+  showApp(u);
  };
  document.getElementById("bList").onclick=()=>{
   copy(d.subject); open(LISTFORM); document.getElementById("msg").textContent="Subject copied. Paste it into Task / Item.";
