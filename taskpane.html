@@ -38,6 +38,8 @@ button{display:block;width:100%;padding:12px;margin-bottom:10px;border-radius:8p
 </div>
 <div id="appView"><div id="appBar"><a id="bBack">&larr; Back</a><a class="ext" id="bExt">Open in browser</a></div><div id="appBox"><iframe id="appFrame" title="MV Design Tracker" allow="clipboard-read; clipboard-write"></iframe></div></div>
 <script>
+function cleanSubj(x){let s=String(x),p;do{p=s;s=s.replace(/^\s*(re|fw|fwd|aw|wg|tr|rv|sv|antw)\s*(\[\d+\])?\s*:\s*/i,"").replace(/^\s*\[[^\]]{1,60}\]\s*/,"").replace(/^\s*\((external|ext)\)\s*/i,"");}while(s!==p);return s.replace(/\s+/g," ").trim();}
+
 const APP="https://apps.powerapps.com/play/e/Default-18fffcd9-5ec2-49ae-ae40-0e489849fe12/a/a249b632-d133-4681-b373-c46f29b7d398";
 const LISTFORM="https://darmvegypt-my.sharepoint.com/personal/mahmoud_ghazy_mountainview-eg_com/Lists/PowerApps_Task_Tracker_NEW_ONLY_SHAREPOINT%201/NewForm.aspx";
 let d={subject:"",date:"",from:"",to:""};
@@ -54,7 +56,7 @@ Office.onReady(()=>{
  document.getElementById("bBack").onclick=()=>{ document.getElementById("appView").style.display="none"; document.getElementById("appFrame").src="about:blank"; };
  document.getElementById("bExt").onclick=()=>{ if(appUrl) open(appUrl); };
  const it=Office.context.mailbox.item;
- d.subject=(it.subject||"").replace(/^\s*((fw|fwd|re)\s*:\s*)+/i,"").trim();
+ d.subject=cleanSubj(it.subject||"");
  const dt=it.dateTimeCreated?new Date(it.dateTimeCreated):new Date();
  d.date=dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0");
  d.from=it.from?(it.from.displayName+" <"+it.from.emailAddress+">"):"";
