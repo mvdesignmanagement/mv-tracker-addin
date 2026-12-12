@@ -46,7 +46,7 @@ function copy(t){ try{navigator.clipboard.writeText(t);}catch(e){ const a=docume
 const DESIGN_W=470; let appUrl="";
 function fit(){ const box=document.getElementById("appBox"), f=document.getElementById("appFrame");
  const w=box.clientWidth, h=box.clientHeight, k=Math.min(1,w/DESIGN_W);
- f.style.width=(w/k)+"px"; f.style.height=(h/k)+"px"; f.style.transform="scale("+k+")"; }
+ f.style.width=(w/k)+"px"; f.style.height=(h/k)+"px"; f.style.transform="none"; f.style.zoom=k; }
 function showApp(u){ appUrl=u; const v=document.getElementById("appView"); v.style.display="flex";
  const f=document.getElementById("appFrame"); f.src=u+"&source=iframe&hidenavbar=true"; fit(); }
 window.addEventListener("resize",fit);
