@@ -18,7 +18,9 @@ button{display:block;width:100%;padding:12px;margin-bottom:10px;border-radius:8p
 #appView{display:none;position:fixed;inset:0;background:#fff;flex-direction:column}
 #appBar{display:flex;align-items:center;justify-content:space-between;background:#003DA6;color:#fff;padding:8px 12px;font-size:13px;font-weight:700}
 #appBar a{color:#fff;text-decoration:none;cursor:pointer;font-weight:700}
-#appBar .ext{font-weight:400;font-size:12px;text-decoration:underline}
+#appBar .ext{font-weight:400;font-size:12px;text-decoration:underline;margin-left:10px}
+#appNote{flex:1;text-align:center;font-weight:400;font-size:11px;opacity:.9}
+#dbg{display:none;position:fixed;left:0;right:0;bottom:0;max-height:35%;overflow:auto;background:#111;color:#9f9;font:10px monospace;padding:4px;z-index:9;white-space:pre-wrap}
 #appBox{flex:1;position:relative;overflow:hidden}
 #appFrame{position:absolute;top:0;left:0;border:0;transform-origin:0 0}
 </style></head><body>
@@ -36,7 +38,8 @@ button{display:block;width:100%;padding:12px;margin-bottom:10px;border-radius:8p
  <div class="hint">Opens the list's New item form. The subject is copied, so paste it into Task / Item.</div>
  <div id="msg"></div>
 </div>
-<div id="appView"><div id="appBar"><a id="bBack">&larr; Back</a><a class="ext" id="bExt">Open in browser</a></div><div id="appBox"><iframe id="appFrame" title="MV Design Tracker" allow="clipboard-read; clipboard-write"></iframe></div></div>
+<div id="appView"><div id="appBar"><a id="bBack">&larr; Back</a><span id="appNote"></span><a class="ext" id="bReload" title="Reload the form">Reload</a><a class="ext" id="bExt">Open in browser</a></div><div id="appBox"><iframe id="appFrame" title="MV Design Tracker" allow="clipboard-read; clipboard-write"></iframe></div></div>
+<div id="dbg"></div>
 <script>
 function cleanSubj(x){let s=String(x),p;do{p=s;s=s.replace(/^\s*(re|fw|fwd|aw|wg|tr|rv|sv|antw)\s*(\[\d+\])?\s*:\s*/i,"").replace(/^\s*\[[^\]]{1,60}\]\s*/,"").replace(/^\s*\((external|ext)\)\s*/i,"");}while(s!==p);return s.replace(/\s+/g," ").trim();}
 
@@ -49,13 +52,50 @@ const DESIGN_W=470; let appUrl="";
 function fit(){ const box=document.getElementById("appBox"), f=document.getElementById("appFrame");
  const w=box.clientWidth, h=box.clientHeight, k=Math.min(1,w/DESIGN_W);
  f.style.width=(w/k)+"px"; f.style.height=(h/k)+"px"; f.style.transform="none"; f.style.zoom=k; }
+/* Sign-in helper: the Power App asks for sign-in in a pop-up window. When that window
+   closes, the form inside the add-in often stays stuck or shows the sign-in page again
+   until it is reloaded. So while the form has not loaded yet, we watch for focus leaving
+   the add-in (the sign-in window) and coming back, and then reload the form by itself.
+   Once the form has loaded we stop watching, so a half-filled form is never reloaded. */
+const TENANT="18fffcd9-5ec2-49ae-ae40-0e489849fe12";
+const DEBUG=/[?&]debug=1/.test(location.search);
+function log(m){ if(!DEBUG) return; const b=document.getElementById("dbg"); b.style.display="block";
+ b.textContent+=new Date().toISOString().slice(11,19)+" "+m+"\n"; b.scrollTop=b.scrollHeight; }
+let watch=null;
+function note(t){ document.getElementById("appNote").textContent=t||""; }
+function frameUrl(){ return appUrl+"&source=iframe&hidenavbar=true&tenantId="+TENANT+"&screenColor="+encodeURIComponent("rgba(0,61,166,1)")+"&_r="+Date.now(); }
+function loadFrame(){ document.getElementById("appFrame").src=frameUrl(); log("load frame"); }
+function stopWatch(why){ if(watch){ clearInterval(watch.t); watch=null; log("watch off: "+why); } }
+function startWatch(){ stopWatch("restart");
+ watch={opened:Date.now(), away:0, reloads:0, t:0};
+ watch.t=setInterval(()=>{ if(!watch) return;
+  const now=Date.now(), has=document.hasFocus();
+  /* focus kept inside the add-in for 30 s in a row: the person is working in the form, so stop watching
+     (a click outside to copy from the email must never reload a half-filled form) */
+  if(has){ watch.inside=(watch.inside||now); if(now-watch.inside>30000){ stopWatch("working in the form"); return; } } else watch.inside=0;
+  if(!has){ if(!watch.away){ watch.away=now; log("focus left add-in"); } return; }
+  if(watch.away){ const gone=now-watch.away; watch.away=0; log("focus back after "+gone+"ms");
+   if(gone>=1500){ watch.reloads++; watch.inside=0; note("Signed in, loading the form…"); loadFrame();
+    setTimeout(()=>note(""),6000);
+    if(watch.reloads>=2) stopWatch("2 reloads"); }
+  }
+  if(now-watch.opened>3*60000) stopWatch("3 min");
+ },400);
+}
+window.addEventListener("message",ev=>{
+ if(!/(^|\.)powerapps\.com$/.test((ev.origin||"").replace(/^https:\/\//,""))) return;
+ let s=""; try{ s=typeof ev.data==="string"?ev.data:JSON.stringify(ev.data); }catch(e){ s=String(ev.data); }
+ log("msg "+ev.origin+" "+s.slice(0,300));
+ if(/app.?loaded|appready|"loaded"|onAppLoaded|AppLoadCompleted|appLoadSuccess/i.test(s)){ stopWatch("app loaded"); note(""); }
+});
 function showApp(u){ appUrl=u; const v=document.getElementById("appView"); v.style.display="flex";
- const f=document.getElementById("appFrame"); f.src=u+"&source=iframe&hidenavbar=true"; fit(); }
+ loadFrame(); fit(); startWatch(); }
 window.addEventListener("resize",fit);
 Office.onReady(()=>{
- document.getElementById("bBack").onclick=()=>{ document.getElementById("appView").style.display="none"; document.getElementById("appFrame").src="about:blank"; };
+ document.getElementById("bBack").onclick=()=>{ stopWatch("back"); document.getElementById("appView").style.display="none"; document.getElementById("appFrame").src="about:blank"; };
+ document.getElementById("bReload").onclick=()=>{ if(appUrl){ loadFrame(); startWatch(); } };
  document.getElementById("bExt").onclick=()=>{ if(appUrl) open(appUrl); };
- const it=Office.context.mailbox.item;
+ const it=(Office.context&&Office.context.mailbox&&Office.context.mailbox.item)||{subject:"TEST outside Outlook",from:{displayName:"Test",emailAddress:"test@example.com"},to:[]};
  d.subject=cleanSubj(it.subject||"");
  const dt=it.dateTimeCreated?new Date(it.dateTimeCreated):new Date();
  d.date=dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0");
