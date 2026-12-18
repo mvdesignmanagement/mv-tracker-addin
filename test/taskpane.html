@@ -70,9 +70,9 @@ function startWatch(){ stopWatch("restart");
  watch={opened:Date.now(), away:0, reloads:0, t:0};
  watch.t=setInterval(()=>{ if(!watch) return;
   const now=Date.now(), has=document.hasFocus();
-  /* focus kept inside the add-in for 15 s in a row: the person is working in the form, so stop watching
+  /* focus kept inside the add-in for 30 s in a row: the person is working in the form, so stop watching
      (a click outside to copy from the email must never reload a half-filled form) */
-  if(has){ watch.inside=(watch.inside||now); if(now-watch.inside>15000){ stopWatch("working in the form"); return; } } else watch.inside=0;
+  if(has){ watch.inside=(watch.inside||now); if(now-watch.inside>30000){ stopWatch("working in the form"); return; } } else watch.inside=0;
   if(!has){ if(!watch.away){ watch.away=now; log("focus left add-in"); } return; }
   if(watch.away){ const gone=now-watch.away; watch.away=0; log("focus back after "+gone+"ms");
    if(gone>=1500){ watch.reloads++; watch.inside=0; note("Signed in, loading the form…"); loadFrame();
