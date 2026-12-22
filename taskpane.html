@@ -30,10 +30,11 @@ button{display:block;width:100%;padding:12px;margin-bottom:10px;border-radius:8p
   <div class="lbl">SUBJECT</div><div class="val" id="sub">…</div>
   <div class="lbl">DATE</div><div class="val" id="dt">…</div>
   <div class="lbl">FROM</div><div class="val" id="fr">…</div>
+  <div class="hint" id="due"></div>
  </div>
  <h3>Choose where to fill the task</h3>
  <button class="p" id="bApp">Power App form</button>
- <div class="hint">Opens the New task form here in Outlook, with subject, date, sender and Responsible person (the email To) already filled.</div>
+ <div class="hint">Opens the New task form here in Outlook, filled from the email: project, district, stage, prototype, category, sender, due date and a link back to the email. If the email is about a task that is already open (for example a resubmitted package), that task opens instead. Check the form before you press Save.</div>
  <button class="s" id="bList">SharePoint list form</button>
  <div class="hint">Opens the list's New item form. The subject is copied, so paste it into Task / Item.</div>
  <div id="msg"></div>
@@ -45,7 +46,22 @@ function cleanSubj(x){let s=String(x),p;do{p=s;s=s.replace(/^\s*(re|fw|fwd|aw|wg
 
 const APP="https://apps.powerapps.com/play/e/Default-18fffcd9-5ec2-49ae-ae40-0e489849fe12/a/a249b632-d133-4681-b373-c46f29b7d398";
 const LISTFORM="https://darmvegypt-my.sharepoint.com/personal/mahmoud_ghazy_mountainview-eg_com/Lists/PowerApps_Task_Tracker_NEW_ONLY_SHAREPOINT%201/NewForm.aspx";
-let d={subject:"",date:"",from:"",to:""};
+let d={subject:"",date:"",from:"",to:"",body:"",due:"",link:""}, bodyReady=false;
+/* Email auto-fill (22 Dec 2026): the email text (with the earlier thread under it) goes to the form so it can pick
+   project, district, stage and prototype; a due date written in the email and a link back to the email go too. */
+const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+function ymd(y,m,dd){ if(!(m>=1&&m<=12&&dd>=1&&dd<=31&&y>=2020&&y<=2100)) return null; const t=new Date(y,m-1,dd); if(t.getMonth()!==m-1) return null; return y+"-"+String(m).padStart(2,"0")+"-"+String(dd).padStart(2,"0"); }
+function pickYear(ref,m,dd){ const y=ref.getFullYear(); return new Date(y,m-1,dd)<new Date(ref.getTime()-7*864e5)?y+1:y; }
+function parseDate(s,ref){ let m;
+ if((m=s.match(/\b(20\d\d)[-\/.](\d{1,2})[-\/.](\d{1,2})\b/))) return ymd(+m[1],+m[2],+m[3]);
+ if((m=s.match(/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](20\d\d|\d\d)\b/))){ let y=+m[3]; if(y<100) y+=2000; return ymd(y,+m[2],+m[1]); }
+ if((m=s.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?([A-Za-z]{3,9})\.?,?\s*(20\d\d)?\b/))){ const mo=MON[m[2].slice(0,3).toLowerCase()]; if(mo) return ymd(m[3]?+m[3]:pickYear(ref,mo,+m[1]),mo,+m[1]); }
+ if((m=s.match(/\b([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(20\d\d)?\b/))){ const mo=MON[m[1].slice(0,3).toLowerCase()]; if(mo) return ymd(m[3]?+m[3]:pickYear(ref,mo,+m[2]),mo,+m[2]); }
+ return null; }
+function findDue(text,ref){ const t=String(text||"").replace(/\s+/g," "); const kw=/\b(due|deadline|no later than|not later than|on or before|before|by|until|submission date|expected on|to be submitted on|submitted on|submission on|submit on|delivered on|delivery on|handover on)\b/ig; let m;
+ while((m=kw.exec(t))){ const v=parseDate(t.slice(m.index,m.index+60),ref); if(v){ const dv=new Date(v); if(dv>=new Date(ref.getTime()-864e5) && dv<=new Date(ref.getTime()+400*864e5)) return v; } }
+ return ""; }
+function cleanBody(x){ return String(x||"").replace(/https?:\/\/\S+/g," ").replace(/\s+/g," ").trim().slice(0,1800); }
 function open(u){ try{ if(Office.context.ui.openBrowserWindow){Office.context.ui.openBrowserWindow(u);return;} }catch(e){} window.open(u,"_blank"); }
 function copy(t){ try{navigator.clipboard.writeText(t);}catch(e){ const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove(); } }
 const DESIGN_W=470; let appUrl="";
@@ -104,9 +120,15 @@ Office.onReady(()=>{
  document.getElementById("sub").textContent=d.subject||"(no subject)";
  document.getElementById("dt").textContent=dt.toDateString();
  document.getElementById("fr").textContent=d.from;
+ try{ if(it.itemId&&Office.context.mailbox.convertToRestId){ const rid=Office.context.mailbox.convertToRestId(it.itemId,Office.MailboxEnums.RestVersion.v2_0); d.link="https://outlook.office365.com/owa/?ItemID="+encodeURIComponent(rid)+"&exvsurl=1&viewmodel=ReadMessageItem"; } }catch(e){ log("link: "+e); }
+ const gotBody=txt=>{ d.body=cleanBody(txt); d.due=findDue(d.subject+" "+String(txt||"").slice(0,4000),dt); bodyReady=true;
+  const n=document.getElementById("due"); if(n) n.textContent=d.due?("Due date found: "+new Date(d.due).toDateString()):""; };
+ try{ if(it.body&&it.body.getAsync) it.body.getAsync(Office.CoercionType.Text,r=>gotBody(r&&r.status==="succeeded"?r.value:"")); else gotBody(it.bodyText||""); }catch(e){ log("body: "+e); gotBody(""); }
  document.getElementById("bApp").onclick=()=>{
-  const u=APP+"?taskid=0&subject="+encodeURIComponent(d.subject.slice(0,250))+"&date="+d.date+"&from="+encodeURIComponent(d.from)+"&to="+encodeURIComponent(d.to.slice(0,1500));
-  showApp(u);
+  const go=()=>{ const u=APP+"?taskid=0&subject="+encodeURIComponent(d.subject.slice(0,250))+"&date="+d.date+"&from="+encodeURIComponent(d.from)+"&to="+encodeURIComponent(d.to.slice(0,1500))
+   +(d.body?"&body="+encodeURIComponent(d.body):"")+(d.due?"&due="+d.due:"")+(d.link?"&link="+encodeURIComponent(d.link):"");
+   showApp(u); };
+  if(bodyReady) go(); else { let n=0; const t=setInterval(()=>{ if(bodyReady||++n>=10){ clearInterval(t); go(); } },150); }
  };
  document.getElementById("bList").onclick=()=>{
   copy(d.subject); open(LISTFORM); document.getElementById("msg").textContent="Subject copied. Paste it into Task / Item.";
