@@ -78,7 +78,7 @@ function buildKB(txt){ let s=String(txt||"").replace(/(https?|file):\/\/\S+/gi,u
  k=k.replace(/ id /g," interior design id ").replace(/ infra /g," infrastructure ").replace(/ gates? /g," gates fences ").replace(/ fences? /g," fences ").replace(/ master plan /g," masterplan ").replace(/ mp /g," masterplan ");
  return k.replace(/\s+/g," ").trim().slice(0,1500); }
 function findSent(txt){ let t=String(txt||""); const cut=t.search(/\n\s*(From|Sent|\u0645\u0646)\s*:|-----\s*Original|________________/i); if(cut>0) t=t.slice(0,cut);
- const keep=t.split(/[\r\n]+|(?<=[.!?])\s+/).filter(l=>/(attach|enclos|herewith|please find|find below|kindly find|link for|sharing|shared|submit|uploaded|we transfer|wetransfer)/i.test(l)&&!/\b(will|tomorrow|later|next week|soon|pending|shall)\b/i.test(l));
+ const keep=t.split(/[\r\n]+|(?<=[.!?])\s+/).filter(l=>/(attach|enclos|herewith|please find|find below|kindly find|link for|sharing|shared|submit|uploaded|we transfer|wetransfer)/i.test(l)&&!/\b(will|tomorrow|later|next week|soon|pending|shall)\b/i.test(l)&&!/(outside (of )?your organi[sz]ation|external sender|before you open)/i.test(l));
  return keep.length?buildKB(keep.join(" ")).slice(0,300):""; }
 function cleanBody(x){ return String(x||"").replace(/https?:\/\/\S+/g," ").replace(/\s+/g," ").trim().slice(0,1800); }
 function open(u){ try{ if(Office.context.ui.openBrowserWindow){Office.context.ui.openBrowserWindow(u);return;} }catch(e){} window.open(u,"_blank"); }
