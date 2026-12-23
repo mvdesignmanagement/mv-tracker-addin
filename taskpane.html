@@ -46,7 +46,7 @@ function cleanSubj(x){let s=String(x),p;do{p=s;s=s.replace(/^\s*(re|fw|fwd|aw|wg
 
 const APP="https://apps.powerapps.com/play/e/Default-18fffcd9-5ec2-49ae-ae40-0e489849fe12/a/a249b632-d133-4681-b373-c46f29b7d398";
 const LISTFORM="https://darmvegypt-my.sharepoint.com/personal/mahmoud_ghazy_mountainview-eg_com/Lists/PowerApps_Task_Tracker_NEW_ONLY_SHAREPOINT%201/NewForm.aspx";
-let d={subject:"",date:"",from:"",to:"",body:"",due:"",link:""}, bodyReady=false;
+let d={subject:"",date:"",from:"",to:"",body:"",due:"",link:"",trail:"",kb:""}, bodyReady=false;
 /* Email auto-fill (22 Dec 2026): the email text (with the earlier thread under it) goes to the form so it can pick
    project, district, stage and prototype; a due date written in the email and a link back to the email go too. */
 const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
@@ -61,6 +61,22 @@ function parseDate(s,ref){ let m;
 function findDue(text,ref){ const t=String(text||"").replace(/\s+/g," "); const kw=/\b(due|deadline|no later than|not later than|on or before|before|by|until|submission date|expected on|to be submitted on|submitted on|submission on|submit on|delivered on|delivery on|handover on)\b/ig; let m;
  while((m=kw.exec(t))){ const v=parseDate(t.slice(m.index,m.index+60),ref); if(v){ const dv=new Date(v); if(dv>=new Date(ref.getTime()-864e5) && dv<=new Date(ref.getTime()+400*864e5)) return v; } }
  return ""; }
+/* Email trail (23 Dec 2026): the earlier subjects in the thread and the attachment names go to the form too,
+   so it can find the real package or task name when the newest subject is short or vague. */
+function findTrail(txt,it){ const seen={}, out=[]; const push=v=>{ v=cleanSubj(String(v||"")).replace(/\s+/g," ").trim(); const k=v.toLowerCase(); if(v&&v.length>2&&!seen[k]){ seen[k]=1; out.push(v); } };
+ String(txt||"").split(/\r?\n/).forEach(l=>{ const m=l.match(/^\s*(?:subject|الموضوع)\s*:\s*(.+)$/i); if(m) push(m[1]); });
+ try{ (it.attachments||[]).forEach(a=>{ if(a&&a.name&&!a.isInline) push(String(a.name).replace(/\.[a-z0-9]{2,5}$/i,"")); }); }catch(e){}
+ return out.join(" | ").slice(0,1500); }
+/* Package words from the whole email (23 Dec 2026): every word of the body and of its links and file paths, newest
+   message first, each word once, so the form can find a package code like CV, SV, TH04 or IV04 that only the body names.
+   "TH 04" and "TH-04" both become "th04"; "id" is read as interior design, as in the form. */
+function buildKB(txt){ let s=String(txt||"").replace(/(https?|file):\/\/\S+/gi,u=>{ try{u=decodeURIComponent(u);}catch(e){} return " "+u.replace(/^[a-z]+:\/\/[^\/]+/i,"").replace(/[?#].*$/,"")+" "; })
+  .toLowerCase().replace(/\b([a-z]{2,3})[ _](\d{2})\b/g,"$1$2");
+ const out=[], seen={}; const add=w=>{ if(w.length>=2&&!seen[w]){ seen[w]=1; out.push(w); } };
+ s.split(/\s+/).forEach(ch=>{ ch.replace(/-/g,"").split(/[^a-z0-9]+/).forEach(add); ch.split(/[^a-z0-9]+/).forEach(add); });
+ let k=(" "+out.join(" ")+" ").replace(/ /g,"  ");
+ k=k.replace(/ id /g," interior design id ").replace(/ infra /g," infrastructure ").replace(/ gates? /g," gates fences ").replace(/ fences? /g," fences ").replace(/ master plan /g," masterplan ").replace(/ mp /g," masterplan ");
+ return k.replace(/\s+/g," ").trim().slice(0,1500); }
 function cleanBody(x){ return String(x||"").replace(/https?:\/\/\S+/g," ").replace(/\s+/g," ").trim().slice(0,1800); }
 function open(u){ try{ if(Office.context.ui.openBrowserWindow){Office.context.ui.openBrowserWindow(u);return;} }catch(e){} window.open(u,"_blank"); }
 function copy(t){ try{navigator.clipboard.writeText(t);}catch(e){ const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove(); } }
@@ -121,12 +137,12 @@ Office.onReady(()=>{
  document.getElementById("dt").textContent=dt.toDateString();
  document.getElementById("fr").textContent=d.from;
  try{ if(it.itemId&&Office.context.mailbox.convertToRestId){ const rid=Office.context.mailbox.convertToRestId(it.itemId,Office.MailboxEnums.RestVersion.v2_0); d.link="https://outlook.office365.com/owa/?ItemID="+encodeURIComponent(rid)+"&exvsurl=1&viewmodel=ReadMessageItem"; } }catch(e){ log("link: "+e); }
- const gotBody=txt=>{ d.body=cleanBody(txt); d.due=findDue(d.subject+" "+String(txt||"").slice(0,4000),dt); bodyReady=true;
+ const gotBody=txt=>{ d.body=cleanBody(txt); d.trail=findTrail(txt,it); d.kb=buildKB(txt); d.due=findDue(d.subject+" "+String(txt||"").slice(0,4000),dt); bodyReady=true;
   const n=document.getElementById("due"); if(n) n.textContent=d.due?("Due date found: "+new Date(d.due).toDateString()):""; };
  try{ if(it.body&&it.body.getAsync) it.body.getAsync(Office.CoercionType.Text,r=>gotBody(r&&r.status==="succeeded"?r.value:"")); else gotBody(it.bodyText||""); }catch(e){ log("body: "+e); gotBody(""); }
  document.getElementById("bApp").onclick=()=>{
   const go=()=>{ const u=APP+"?taskid=0&subject="+encodeURIComponent(d.subject.slice(0,250))+"&date="+d.date+"&from="+encodeURIComponent(d.from)+"&to="+encodeURIComponent(d.to.slice(0,1500))
-   +(d.body?"&body="+encodeURIComponent(d.body):"")+(d.due?"&due="+d.due:"")+(d.link?"&link="+encodeURIComponent(d.link):"");
+   +(d.body?"&body="+encodeURIComponent(d.body):"")+(d.trail?"&trail="+encodeURIComponent(d.trail):"")+(d.kb?"&kb="+encodeURIComponent(d.kb):"")+(d.due?"&due="+d.due:"")+(d.link?"&link="+encodeURIComponent(d.link):"");
    showApp(u); };
   if(bodyReady) go(); else { let n=0; const t=setInterval(()=>{ if(bodyReady||++n>=10){ clearInterval(t); go(); } },150); }
  };
