@@ -71,12 +71,15 @@ function findTrail(txt,it){ const seen={}, out=[]; const push=v=>{ v=cleanSubj(S
    message first, each word once, so the form can find a package code like CV, SV, TH04 or IV04 that only the body names.
    "TH 04" and "TH-04" both become "th04"; "id" is read as interior design, as in the form. */
 function buildKB(txt){ let s=String(txt||"").replace(/(https?|file):\/\/\S+/gi,u=>{ try{u=decodeURIComponent(u);}catch(e){} return " "+u.replace(/^[a-z]+:\/\/[^\/]+/i,"").replace(/[?#].*$/,"")+" "; })
-  .toLowerCase().replace(/\b([a-z]{2,3})[ _](\d{2})\b/g,"$1$2");
+  .toLowerCase().replace(/\b([a-z]{2,3})[ _](\d{2})\b/g,"$1$2").replace(/\b(eastern|eastenr|western|northern|southern|boundary|compound|perimeter|fence)\s+walls?\b/g,"$& fences");
  const out=[], seen={}; const add=w=>{ if(w.length>=2&&!seen[w]){ seen[w]=1; out.push(w); } };
  s.split(/\s+/).forEach(ch=>{ ch.replace(/-/g,"").split(/[^a-z0-9]+/).forEach(add); ch.split(/[^a-z0-9]+/).forEach(add); });
  let k=(" "+out.join(" ")+" ").replace(/ /g,"  ");
  k=k.replace(/ id /g," interior design id ").replace(/ infra /g," infrastructure ").replace(/ gates? /g," gates fences ").replace(/ fences? /g," fences ").replace(/ master plan /g," masterplan ").replace(/ mp /g," masterplan ");
  return k.replace(/\s+/g," ").trim().slice(0,1500); }
+function findSent(txt){ let t=String(txt||""); const cut=t.search(/\n\s*(From|Sent|\u0645\u0646)\s*:|-----\s*Original|________________/i); if(cut>0) t=t.slice(0,cut);
+ const keep=t.split(/[\r\n]+|(?<=[.!?])\s+/).filter(l=>/(attach|enclos|herewith|please find|find below|kindly find|link for|sharing|shared|submit|uploaded|we transfer|wetransfer)/i.test(l)&&!/\b(will|tomorrow|later|next week|soon|pending|shall)\b/i.test(l)&&!/(outside (of )?your organi[sz]ation|external sender|before you open)/i.test(l));
+ return keep.length?buildKB(keep.join(" ")).slice(0,300):""; }
 function cleanBody(x){ return String(x||"").replace(/https?:\/\/\S+/g," ").replace(/\s+/g," ").trim().slice(0,1800); }
 function open(u){ try{ if(Office.context.ui.openBrowserWindow){Office.context.ui.openBrowserWindow(u);return;} }catch(e){} window.open(u,"_blank"); }
 function copy(t){ try{navigator.clipboard.writeText(t);}catch(e){ const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove(); } }
@@ -137,12 +140,12 @@ Office.onReady(()=>{
  document.getElementById("dt").textContent=dt.toDateString();
  document.getElementById("fr").textContent=d.from;
  try{ if(it.itemId&&Office.context.mailbox.convertToRestId){ const rid=Office.context.mailbox.convertToRestId(it.itemId,Office.MailboxEnums.RestVersion.v2_0); d.link="https://outlook.office365.com/owa/?ItemID="+encodeURIComponent(rid)+"&exvsurl=1&viewmodel=ReadMessageItem"; } }catch(e){ log("link: "+e); }
- const gotBody=txt=>{ d.body=cleanBody(txt); d.trail=findTrail(txt,it); d.kb=buildKB(txt); d.due=findDue(d.subject+" "+String(txt||"").slice(0,4000),dt); bodyReady=true;
+ const gotBody=txt=>{ d.body=cleanBody(txt); d.trail=findTrail(txt,it); d.kb=buildKB(txt); d.sent=findSent(txt); d.due=findDue(d.subject+" "+String(txt||"").slice(0,4000),dt); bodyReady=true;
   const n=document.getElementById("due"); if(n) n.textContent=d.due?("Due date found: "+new Date(d.due).toDateString()):""; };
  try{ if(it.body&&it.body.getAsync) it.body.getAsync(Office.CoercionType.Text,r=>gotBody(r&&r.status==="succeeded"?r.value:"")); else gotBody(it.bodyText||""); }catch(e){ log("body: "+e); gotBody(""); }
  document.getElementById("bApp").onclick=()=>{
   const go=()=>{ const u=APP+"?taskid=0&subject="+encodeURIComponent(d.subject.slice(0,250))+"&date="+d.date+"&from="+encodeURIComponent(d.from)+"&to="+encodeURIComponent(d.to.slice(0,1500))
-   +(d.body?"&body="+encodeURIComponent(d.body):"")+(d.trail?"&trail="+encodeURIComponent(d.trail):"")+(d.kb?"&kb="+encodeURIComponent(d.kb):"")+(d.due?"&due="+d.due:"")+(d.link?"&link="+encodeURIComponent(d.link):"");
+   +(d.body?"&body="+encodeURIComponent(d.body):"")+(d.trail?"&trail="+encodeURIComponent(d.trail):"")+(d.kb?"&kb="+encodeURIComponent(d.kb):"")+(d.sent?"&sent="+encodeURIComponent(d.sent):"")+(d.due?"&due="+d.due:"")+(d.link?"&link="+encodeURIComponent(d.link):"");
    showApp(u); };
   if(bodyReady) go(); else { let n=0; const t=setInterval(()=>{ if(bodyReady||++n>=10){ clearInterval(t); go(); } },150); }
  };
