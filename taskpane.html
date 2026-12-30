@@ -83,6 +83,27 @@ function findSent(txt){ let t=String(txt||""); const cut=t.search(/\n\s*(From|Se
 function cleanBody(x){ return String(x||"").replace(/https?:\/\/\S+/g," ").replace(/\s+/g," ").trim().slice(0,1800); }
 function open(u){ try{ if(Office.context.ui.openBrowserWindow){Office.context.ui.openBrowserWindow(u);return;} }catch(e){} window.open(u,"_blank"); }
 function copy(t){ try{navigator.clipboard.writeText(t);}catch(e){ const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove(); } }
+/* Link length (30 Dec 2026): Power Apps answers {"code":"UnexpectedError"} instead of the form when the whole link is
+   longer than about 5,400 characters (measured), and one Arabic letter counts as 6. So the whole link stays under
+   MAX_URL: the task details go first, then the words that only help to guess the project and package, as far as they fit. */
+const MAX_URL=5000, FRAME_EXTRA=200;
+function wellFormed(s){ return String(s||"").replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g,m=>m.length===2?m:""); }
+/* the longest start of s, cut between two parts, whose encoded form has at most max characters */
+function fitEnc(s,max,sep){ s=wellFormed(s); if(encodeURIComponent(s).length<=max) return s;
+ let lo=0, hi=s.length; while(lo<hi){ const m=(lo+hi+1)>>1; if(encodeURIComponent(wellFormed(s.slice(0,m))).length<=max) lo=m; else hi=m-1; }
+ let r=wellFormed(s.slice(0,lo)); const c=r.lastIndexOf(sep||" "); if(sep) return c>0?r.slice(0,c):""; return (c>r.length*0.5?r.slice(0,c):r).trim(); }
+/* the form only looks for project names in the email text: send each word once, Latin letters and digits only */
+function bodyWords(x){ const seen={}, out=[]; String(x||"").split(/[\s\-_:,.\/]+/).forEach(w=>{ const k=w.toLowerCase();
+  if(k.length<3||!/^[\x21-\x7e]+$/.test(k)||seen["_"+k]) return; seen["_"+k]=1; out.push(w); }); return out.join(" "); }
+function buildUrl(d){ let u=APP+"?taskid=0&subject="+encodeURIComponent(fitEnc(d.subject.slice(0,250),1500))+"&date="+d.date;
+ let from=wellFormed(d.from); if(encodeURIComponent(from).length>400) from=(from.match(/<[^>]*>\s*$/)||[""])[0]; u+="&from="+encodeURIComponent(fitEnc(from,400));
+ u+="&to="+encodeURIComponent(fitEnc(d.to,1100,";"));
+ if(d.due) u+="&due="+d.due;
+ if(d.link&&encodeURIComponent(d.link).length<=700) u+="&link="+encodeURIComponent(d.link);
+ const left=()=>MAX_URL-FRAME_EXTRA-u.length;
+ const add=(name,val,max)=>{ const v=fitEnc(val,Math.min(max,left()-name.length-2)); if(v) u+="&"+name+"="+encodeURIComponent(v); };
+ add("sent",d.sent,500); add("trail",d.trail,Math.floor(left()*0.4)); add("kb",d.kb,Math.floor(left()*0.7)); add("body",bodyWords(d.body),left());
+ return u; }
 const DESIGN_W=470; let appUrl="";
 function fit(){ const box=document.getElementById("appBox"), f=document.getElementById("appFrame");
  const w=box.clientWidth, h=box.clientHeight, k=Math.min(1,w/DESIGN_W);
@@ -144,8 +165,7 @@ Office.onReady(()=>{
   const n=document.getElementById("due"); if(n) n.textContent=d.due?("Due date found: "+new Date(d.due).toDateString()):""; };
  try{ if(it.body&&it.body.getAsync) it.body.getAsync(Office.CoercionType.Text,r=>gotBody(r&&r.status==="succeeded"?r.value:"")); else gotBody(it.bodyText||""); }catch(e){ log("body: "+e); gotBody(""); }
  document.getElementById("bApp").onclick=()=>{
-  const go=()=>{ const u=APP+"?taskid=0&subject="+encodeURIComponent(d.subject.slice(0,250))+"&date="+d.date+"&from="+encodeURIComponent(d.from)+"&to="+encodeURIComponent(d.to.slice(0,1500))
-   +(d.body?"&body="+encodeURIComponent(d.body):"")+(d.trail?"&trail="+encodeURIComponent(d.trail):"")+(d.kb?"&kb="+encodeURIComponent(d.kb):"")+(d.sent?"&sent="+encodeURIComponent(d.sent):"")+(d.due?"&due="+d.due:"")+(d.link?"&link="+encodeURIComponent(d.link):"");
+  const go=()=>{ const u=buildUrl(d);
    showApp(u); };
   if(bodyReady) go(); else { let n=0; const t=setInterval(()=>{ if(bodyReady||++n>=10){ clearInterval(t); go(); } },150); }
  };
