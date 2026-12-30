@@ -10,11 +10,9 @@ body{margin:0;font-family:Lato,"Segoe UI",sans-serif;background:#F4F6FA;color:#1
 .lbl{font-size:10px;letter-spacing:.8px;color:#8A94A6;font-weight:700;margin-top:8px}
 .lbl:first-child{margin-top:0}
 .val{font-family:Georgia,serif;font-size:13px;margin-top:2px;word-break:break-word}
-h3{font-size:13px;margin:4px 0 10px;color:#003DA6}
-button{display:block;width:100%;padding:12px;margin-bottom:10px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+button{display:block;width:100%;padding:16px 12px;margin-bottom:10px;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
 .p{background:#003DA6;color:#fff;border:0}.s{background:#fff;color:#003DA6;border:1px solid #003DA6}
-.hint{font-size:11px;color:#5A6474;margin:-4px 0 12px}
-#msg{font-size:12px;color:#1F7A47;min-height:16px}
+.hint{font-size:11px;color:#5A6474;margin:-4px 0 16px;text-align:center}
 #appView{display:none;position:fixed;inset:0;background:#fff;flex-direction:column}
 #appBar{display:flex;align-items:center;justify-content:space-between;background:#003DA6;color:#fff;padding:8px 12px;font-size:13px;font-weight:700}
 #appBar a{color:#fff;text-decoration:none;cursor:pointer;font-weight:700}
@@ -24,20 +22,16 @@ button{display:block;width:100%;padding:12px;margin-bottom:10px;border-radius:8p
 #appBox{flex:1;position:relative;overflow:hidden}
 #appFrame{position:absolute;top:0;left:0;border:0;transform-origin:0 0}
 </style></head><body>
-<div class="top">MOUNTAIN VIEW · ADD TO TRACKER</div>
+<div class="top">MOUNTAIN VIEW · DESIGN TRACKER</div>
 <div class="wrap">
  <div class="card">
   <div class="lbl">SUBJECT</div><div class="val" id="sub">…</div>
   <div class="lbl">DATE</div><div class="val" id="dt">…</div>
-  <div class="lbl">FROM</div><div class="val" id="fr">…</div>
-  <div class="hint" id="due"></div>
  </div>
- <h3>Choose where to fill the task</h3>
- <button class="p" id="bApp">Power App form</button>
- <div class="hint">Opens the New task form here in Outlook, filled from the email: project, district, stage, prototype, category, sender, due date and a link back to the email. If the email is about a task that is already open (for example a resubmitted package), that task opens instead. Check the form before you press Save.</div>
- <button class="s" id="bList">SharePoint list form</button>
- <div class="hint">Opens the list's New item form. The subject is copied, so paste it into Task / Item.</div>
- <div id="msg"></div>
+ <button class="p" id="bApp">Add to Tracker</button>
+ <div class="hint">New submission or new task</div>
+ <button class="s" id="bRev">MV Update Review</button>
+ <div class="hint">Close the review of a task</div>
 </div>
 <div id="appView"><div id="appBar"><a id="bBack">&larr; Back</a><span id="appNote"></span><a class="ext" id="bReload" title="Reload the form">Reload</a><a class="ext" id="bExt">Open in browser</a></div><div id="appBox"><iframe id="appFrame" title="MV Design Tracker" allow="clipboard-read; clipboard-write"></iframe></div></div>
 <div id="dbg"></div>
@@ -45,7 +39,6 @@ button{display:block;width:100%;padding:12px;margin-bottom:10px;border-radius:8p
 function cleanSubj(x){let s=String(x),p;do{p=s;s=s.replace(/^\s*(re|fw|fwd|aw|wg|tr|rv|sv|antw)\s*(\[\d+\])?\s*:\s*/i,"").replace(/^\s*\[[^\]]{1,60}\]\s*/,"").replace(/^\s*\((external|ext)\)\s*/i,"");}while(s!==p);return s.replace(/\s+/g," ").trim();}
 
 const APP="https://apps.powerapps.com/play/e/Default-18fffcd9-5ec2-49ae-ae40-0e489849fe12/a/a249b632-d133-4681-b373-c46f29b7d398";
-const LISTFORM="https://darmvegypt-my.sharepoint.com/personal/mahmoud_ghazy_mountainview-eg_com/Lists/PowerApps_Task_Tracker_NEW_ONLY_SHAREPOINT%201/NewForm.aspx";
 let d={subject:"",date:"",from:"",to:"",body:"",due:"",link:"",trail:"",kb:""}, bodyReady=false;
 /* Email auto-fill (22 Dec 2026): the email text (with the earlier thread under it) goes to the form so it can pick
    project, district, stage and prototype; a due date written in the email and a link back to the email go too. */
@@ -82,7 +75,6 @@ function findSent(txt){ let t=String(txt||""); const cut=t.search(/\n\s*(From|Se
  return keep.length?buildKB(keep.join(" ")).slice(0,300):""; }
 function cleanBody(x){ return String(x||"").replace(/https?:\/\/\S+/g," ").replace(/\s+/g," ").trim().slice(0,1800); }
 function open(u){ try{ if(Office.context.ui.openBrowserWindow){Office.context.ui.openBrowserWindow(u);return;} }catch(e){} window.open(u,"_blank"); }
-function copy(t){ try{navigator.clipboard.writeText(t);}catch(e){ const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove(); } }
 /* Link length (30 Dec 2026): Power Apps answers {"code":"UnexpectedError"} instead of the form when the whole link is
    longer than about 5,400 characters (measured), and one Arabic letter counts as 6. So the whole link stays under
    MAX_URL: the task details go first, then the words that only help to guess the project and package, as far as they fit. */
@@ -95,7 +87,8 @@ function fitEnc(s,max,sep){ s=wellFormed(s); if(encodeURIComponent(s).length<=ma
 /* the form only looks for project names in the email text: send each word once, Latin letters and digits only */
 function bodyWords(x){ const seen={}, out=[]; String(x||"").split(/[\s\-_:,.\/]+/).forEach(w=>{ const k=w.toLowerCase();
   if(k.length<3||!/^[\x21-\x7e]+$/.test(k)||seen["_"+k]) return; seen["_"+k]=1; out.push(w); }); return out.join(" "); }
-function buildUrl(d){ let u=APP+"?taskid=0&subject="+encodeURIComponent(fitEnc(d.subject.slice(0,250),1500))+"&date="+d.date;
+/* mode=review opens the app's MV Update Review screen instead of the task form (30 Dec 2026) */
+function buildUrl(d,mode){ let u=APP+"?taskid=0"+(mode?"&mode="+mode:"")+"&subject="+encodeURIComponent(fitEnc(d.subject.slice(0,250),1500))+"&date="+d.date;
  let from=wellFormed(d.from); if(encodeURIComponent(from).length>400) from=(from.match(/<[^>]*>\s*$/)||[""])[0]; u+="&from="+encodeURIComponent(fitEnc(from,400));
  u+="&to="+encodeURIComponent(fitEnc(d.to,1100,";"));
  if(d.due) u+="&due="+d.due;
@@ -159,18 +152,15 @@ Office.onReady(()=>{
  d.to=(it.to||[]).map(r=>(r.emailAddress||"").toLowerCase()).filter(e=>e.indexOf("@")>0).join(";");
  document.getElementById("sub").textContent=d.subject||"(no subject)";
  document.getElementById("dt").textContent=dt.toDateString();
- document.getElementById("fr").textContent=d.from;
  try{ if(it.itemId&&Office.context.mailbox.convertToRestId){ const rid=Office.context.mailbox.convertToRestId(it.itemId,Office.MailboxEnums.RestVersion.v2_0); d.link="https://outlook.office365.com/owa/?ItemID="+encodeURIComponent(rid)+"&exvsurl=1&viewmodel=ReadMessageItem"; } }catch(e){ log("link: "+e); }
  const gotBody=txt=>{ d.body=cleanBody(txt); d.trail=findTrail(txt,it); d.kb=buildKB(txt); d.sent=findSent(txt); d.due=findDue(d.subject+" "+String(txt||"").slice(0,4000),dt); bodyReady=true;
-  const n=document.getElementById("due"); if(n) n.textContent=d.due?("Due date found: "+new Date(d.due).toDateString()):""; };
+ };
  try{ if(it.body&&it.body.getAsync) it.body.getAsync(Office.CoercionType.Text,r=>gotBody(r&&r.status==="succeeded"?r.value:"")); else gotBody(it.bodyText||""); }catch(e){ log("body: "+e); gotBody(""); }
- document.getElementById("bApp").onclick=()=>{
-  const go=()=>{ const u=buildUrl(d);
-   showApp(u); };
+ const openApp=mode=>{
+  const go=()=>showApp(buildUrl(d,mode));
   if(bodyReady) go(); else { let n=0; const t=setInterval(()=>{ if(bodyReady||++n>=10){ clearInterval(t); go(); } },150); }
  };
- document.getElementById("bList").onclick=()=>{
-  copy(d.subject); open(LISTFORM); document.getElementById("msg").textContent="Subject copied. Paste it into Task / Item.";
- };
+ document.getElementById("bApp").onclick=()=>openApp("");
+ document.getElementById("bRev").onclick=()=>openApp("review");
 });
 </script></body></html>
